@@ -3,6 +3,8 @@ module MagicLinks
   module Strategies
     class MagicTokenAuthentication < Devise::Strategies::Base
       def valid?
+        return false if MagicLinks::SignOut.signed_out?(env, scope)
+
         magic_token_cookie.present?
       end
 
@@ -51,7 +53,7 @@ module MagicLinks
       end
 
       def magic_token_key
-        "#{scope}_magic_token"
+        MagicLinks::SignOut.cookie_key(scope)
       end
 
       def magic_token_cookie
