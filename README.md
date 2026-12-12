@@ -72,7 +72,7 @@ The templates can then be used as arguments to the url helpers. For example, to 
 to a user:
 
 ```ruby
-magic_link_for(current_user, :order_tracking, order_tracking_path, expiry: 1.week.from_now) 
+magic_link_for(current_user, :order_tracking, order_tracking_path, 1.week.from_now) 
 # will output '/ot/abcd1234'
 ```
 
