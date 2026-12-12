@@ -128,7 +128,9 @@ describe MagicLinks::MagicLinksHelper do
       end
 
       it 'is created with the correct strength' do
-        expect(subject.send(:strength)).to eq strength
+        described_class.add_template params
+        link = instance.magic_link_for(user, :test, target_path)
+        expect(link.split('/').last.length).to eq MagicLinks::MagicToken::TOKEN_STRENGTHS[strength]
       end
 
       context 'when the expiry is given in the template' do
@@ -172,8 +174,8 @@ describe MagicLinks::MagicLinksHelper do
 
     it 'returns a path for the given template and magic token' do
       result = subject.magic_link_for(user, :test, target_path)
-      magic_token = MagicLinks::MagicToken.last
-      expect(result).to eq "/test/#{magic_token.token}"
+      expect(result).to match %r{\A/test/[A-Za-z0-9_\-]+\z}
+      expect(MagicLinks::MagicToken.find_by_token(result.split('/').last)).to eq MagicLinks::MagicToken.last
     end
 
     describe '#magic_url_for' do
@@ -181,8 +183,8 @@ describe MagicLinks::MagicLinksHelper do
 
       it 'returns a full URL for the given template and magic token' do
         result = subject.magic_url_for(user, :test, target_path)
-        magic_token = MagicLinks::MagicToken.last
-        expect(result).to eq "http://test.host/mu/#{magic_token.token}"
+        expect(result).to match %r{\Ahttp://test\.host/mu/[A-Za-z0-9_\-]+\z}
+        expect(MagicLinks::MagicToken.find_by_token(result.split('/').last)).to eq MagicLinks::MagicToken.last
       end
     end
   end

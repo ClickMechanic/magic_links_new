@@ -2,13 +2,18 @@ module MagicLinks
   class MagicToken < ApplicationRecord
     belongs_to :magic_token_authenticatable, polymorphic: true
 
-    validates :token, presence: true
+    validate :token_presence
     validates :target_path, presence: true
     validates :action_scope, presence: true
     validate :token_expiry
 
-    after_initialize :ensure_token
+    after_initialize :ensure_token, if: :new_record?
     before_create :ensure_unique_token
+
+    # The token column holds a keyed digest of the bearer token, never the bearer
+    # itself. The raw value is only available, in memory, on the instance that
+    # generated it.
+    attr_reader :token
 
     TOKEN_STRENGTHS = {
       mild: 8,
@@ -32,6 +37,23 @@ module MagicLinks
           token.expire_in(expiry) if expiry.present?
         end
       end
+
+      def find_by_token(token)
+        return if token.blank?
+
+        find_by(token: digest(token))
+      end
+
+      def digest(token)
+        return if token.blank?
+
+        Devise.token_generator.digest(self, :magic_links_magic_token, token.to_s)
+      end
+    end
+
+    def token=(value)
+      @token = value
+      write_attribute(:token, self.class.digest(value))
     end
 
     def expired?
@@ -69,6 +91,14 @@ module MagicLinks
       errors.add(:base, 'Token has expired')
     end
 
+    def token_digest
+      read_attribute(:token)
+    end
+
+    def token_presence
+      errors.add(:token, :blank) if token_digest.blank?
+    end
+
     def strength=(val)
       self.token = generate_token(val)
     end
@@ -91,7 +121,7 @@ module MagicLinks
     end
 
     def ensure_token
-      self.token ||= generate_token(strength)
+      self.token = generate_token(strength) if token_digest.blank?
     end
 
     def generate_token(strength)
@@ -99,9 +129,9 @@ module MagicLinks
     end
 
     def ensure_unique_token
-      self.token ||= generate_token(strength)
+      ensure_token
       loop do
-        return unless MagicToken.where(token: token).first
+        return unless MagicToken.where(token: token_digest).exists?
 
         self.token = generate_token(strength)
       end

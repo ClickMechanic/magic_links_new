@@ -21,7 +21,7 @@ module MagicLinks
         return unless redirect_request?
         return root unless magic_token.present?
 
-        cookies.signed[magic_token_key] = magic_token.token if scope
+        cookies.signed[magic_token_key] = token if scope
         respond_with_redirect magic_token.target_path
       end
 
@@ -42,7 +42,7 @@ module MagicLinks
       def magic_token
         return unless token
 
-        @magic_token ||= MagicToken.find_by(token: token)
+        @magic_token ||= MagicToken.find_by_token(token)
       end
 
       def token
