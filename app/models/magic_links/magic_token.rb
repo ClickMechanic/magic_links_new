@@ -28,8 +28,22 @@ module MagicLinks
       end
 
       def for(authenticatable:, target_path:, action_scope:, strength:, expiry: nil)
+        expires_at = expiry_time_for(expiry) unless expiry.nil?
         send(strength, authenticatable, target_path, action_scope).tap do |token|
-          token.expire_in(expiry) if expiry.present?
+          token.update_attribute :expires_at, expires_at if expires_at
+        end
+      end
+
+      # A duration is relative to now; a time is the absolute expiry. Anything
+      # else (e.g. an integer timestamp) is rejected rather than added as seconds.
+      def expiry_time_for(expiry)
+        case expiry
+        when ActiveSupport::Duration
+          Time.zone.now + expiry
+        when ActiveSupport::TimeWithZone, Time, Date
+          expiry.in_time_zone
+        else
+          raise ArgumentError, "expiry must be an ActiveSupport::Duration or a Time, got #{expiry.class}"
         end
       end
     end
@@ -38,8 +52,8 @@ module MagicLinks
       expires_at&.past?
     end
 
-    def expire_in(duration)
-      update_attribute :expires_at, (Time.zone.now + duration)
+    def expire_in(expiry)
+      update_attribute :expires_at, self.class.expiry_time_for(expiry)
       self
     end
 
