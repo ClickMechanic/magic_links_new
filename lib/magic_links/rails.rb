@@ -7,6 +7,12 @@ module MagicLinks
       end
     end
 
+    initializer 'magic_links.revoke_on_password_change' do
+      ActiveSupport.on_load(:active_record) do
+        include MagicLinks::MagicTokenRevocation
+      end
+    end
+
     initializer 'magic_links.middleware_redirect', before: :build_middleware_stack do |app|
       app.config.middleware.insert_after ActionDispatch::Cookies, MagicLinks::MagicTokenRedirect
     end

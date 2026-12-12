@@ -7,7 +7,8 @@ module MagicLinks
       end
 
       def authenticate!
-        return unless magic_token.present? && magic_token.valid?
+        return cookies.delete(magic_token_key) unless magic_token.present?
+        return unless magic_token.valid?
         return unless valid_devise_mapping?
         return unless permitted_action?
 
