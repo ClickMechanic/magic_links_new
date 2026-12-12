@@ -12,7 +12,7 @@ Send 'magic links' to your users that grants them authorized access to your appl
 ## Requirements
 This gem assumes you are using Devise for authentication, and already have it installed and configured. If you have not done so, then follow their setup instructions here: https://github.com/heartcombo/devise#getting-started
 
-It also requires that your application is using cookies.
+It also requires that your application is using cookies. The magic token cookie is encrypted and marked `Secure`, so magic links must be opened over HTTPS (outside of development) to sign the user in.
 
 ## Installation
 
