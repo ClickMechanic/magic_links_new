@@ -27,12 +27,50 @@ describe MagicLinks::MagicTokenRedirect do
       expect(response.header['Location']).to eq magic_token.target_path
     end
 
-    it 'sets the token as a signed cookie for the given scope' do
+    it 'sets the token as an encrypted cookie for the given scope' do
       # the cookie itself is written by ActionDispatch::Cookies middleware
       # which acts on the response after MagicTokenRedirect.
       # Therefore we need only test that our middleware sets the cookie via ActionDispatch
       Rack::MockResponse.new(*subject.call(request.env))
-      expect(request.cookie_jar.signed[:user_magic_token]).to eq magic_token.token
+      expect(request.cookie_jar.encrypted[:user_magic_token]).to eq magic_token.token
+      expect(request.cookie_jar.signed[:user_magic_token]).to be_nil
+    end
+
+    describe 'the written cookie' do
+      let(:magic_token) { create(:magic_token).expire_in(1.hour) }
+      let(:set_cookie) do
+        subject.call(request.env)
+        headers = {}
+        request.cookie_jar.write(headers)
+        headers['Set-Cookie'].to_s
+      end
+      let(:attributes) { set_cookie.split(';').map { |part| part.strip.downcase } }
+
+      before { request.set_header('HTTPS', 'on') }
+
+      it 'is restricted to secure, same-site, script-inaccessible use' do
+        expect(set_cookie).to start_with('user_magic_token=')
+        expect(attributes).to include('secure', 'httponly', 'samesite=lax')
+      end
+
+      it 'expires with the token' do
+        expect(set_cookie).to include("expires=#{magic_token.expires_at.httpdate}")
+      end
+
+      it 'does not expose the token in the cookie value' do
+        value = Rack::Utils.unescape(set_cookie.split(';').first.split('=', 2).last)
+        decoded = value.split('--').map { |segment| Base64.decode64(segment) }
+        expect([value, *decoded].join).not_to include(magic_token.token)
+      end
+    end
+
+    context 'when the request is not over https' do
+      it 'does not write the cookie to the response' do
+        status, headers, _body = subject.call(request.env)
+        request.cookie_jar.write(headers)
+        expect(status).to eq 302
+        expect(headers['Set-Cookie']).to be_blank
+      end
     end
 
     context 'when the authenticatable target no longer exists' do
