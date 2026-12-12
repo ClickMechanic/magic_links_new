@@ -65,7 +65,7 @@ module MagicLinks
       end
 
       def magic_token_key
-        "#{scope}_magic_token"
+        MagicLinks::SignOut.cookie_key(scope)
       end
 
       def cookies

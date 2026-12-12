@@ -11,5 +11,9 @@ module MagicLinks
       app.config.middleware.insert_after ActionDispatch::Cookies, MagicLinks::MagicTokenRedirect
     end
 
+    config.to_prepare do
+      Devise::SessionsController.include MagicLinks::SignOut::SessionsController
+    end
+
   end
 end
